@@ -2,68 +2,115 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ROADMAP_PHASES, ROADMAP_TASKS } from "@/data/roadmap";
+import { computeProgress } from "@/lib/progress/compute";
 import { formatPercent } from "@/lib/utils";
-import type { ProgressStats } from "@/types";
+
+function isSupabaseConfigured(): boolean {
+  return Boolean(
+    process.env.NEXT_PUBLIC_SUPABASE_URL &&
+      process.env.SUPABASE_SERVICE_ROLE_KEY
+  );
+}
 
 export async function GET() {
   const cookieStore = await cookies();
   const userId = cookieStore.get("cyberprep_user_id")?.value;
 
-  if (!userId) {
-    const demo: ProgressStats = {
-      totalTasks: ROADMAP_TASKS.length,
-      completedTasks: 0,
-      percent: 0,
-      xp: 0,
-      level: "novice",
-      streakDays: 0,
-      completedTaskIds: [],
-      phaseProgress: ROADMAP_PHASES.map((phase) => {
-        const tasks = ROADMAP_TASKS.filter((t) => t.phase_id === phase.id);
-        return {
-          phaseId: phase.id,
-          title: phase.title,
-          completed: 0,
-          total: tasks.length,
-          percent: 0,
-        };
-      }),
-    };
-    return NextResponse.json(demo);
+  if (!userId || !isSupabaseConfigured()) {
+    const stats = computeProgress([], [], 0);
+    return NextResponse.json(stats);
   }
 
-  const supabase = createAdminClient();
+  try {
+    const supabase = createAdminClient();
 
-  const [{ data: user }, { data: progress }] = await Promise.all([
-    supabase.from("users").select("*").eq("id", userId).single(),
-    supabase.from("user_task_progress").select("*").eq("user_id", userId).eq("completed", true),
-  ]);
+    const [{ data: user }, { data: progress }, { data: customTasks }] =
+      await Promise.all([
+        supabase.from("users").select("*").eq("id", userId).single(),
+        supabase
+          .from("user_task_progress")
+          .select("task_id")
+          .eq("user_id", userId)
+          .eq("completed", true),
+        supabase
+          .from("custom_tasks")
+          .select("*")
+          .eq("user_id", userId)
+          .order("created_at", { ascending: true }),
+      ]);
 
-  const completedIds = new Set(progress?.map((p) => p.task_id) ?? []);
-  const completedTasks = completedIds.size;
+    const completedIds = progress?.map((p) => p.task_id) ?? [];
+    const custom = (customTasks ?? []).map((t) => ({
+      id: t.id,
+      title: t.title,
+      description: t.description,
+      type: t.type,
+      xp_reward: t.xp_reward,
+      estimated_hours: t.estimated_hours,
+      phase_id: "custom",
+      created_at: t.created_at,
+    }));
 
-  const phaseProgress = ROADMAP_PHASES.map((phase) => {
-    const tasks = ROADMAP_TASKS.filter((t) => t.phase_id === phase.id);
-    const completed = tasks.filter((t) => completedIds.has(t.id)).length;
-    return {
-      phaseId: phase.id,
-      title: phase.title,
-      completed,
-      total: tasks.length,
-      percent: formatPercent(completed, tasks.length),
-    };
-  });
+    const stats = computeProgress(
+      completedIds,
+      custom,
+      user?.streak_days ?? 0
+    );
 
-  const stats: ProgressStats = {
-    totalTasks: ROADMAP_TASKS.length,
-    completedTasks,
-    percent: formatPercent(completedTasks, ROADMAP_TASKS.length),
-    xp: user?.xp ?? 0,
-    level: user?.level ?? "novice",
-    streakDays: user?.streak_days ?? 0,
-    phaseProgress,
-    completedTaskIds: Array.from(completedIds),
+    return NextResponse.json({
+      ...stats,
+      customTasks: custom,
+      xp: user?.xp ?? stats.xp,
+      level: user?.level ?? stats.level,
+      streakDays: user?.streak_days ?? stats.streakDays,
+    });
+  } catch {
+    return NextResponse.json(computeProgress([], [], 0));
+  }
+}
+
+export async function POST(request: Request) {
+  const cookieStore = await cookies();
+  const userId = cookieStore.get("cyberprep_user_id")?.value;
+
+  if (!userId || !isSupabaseConfigured()) {
+    return NextResponse.json({ ok: true, synced: false });
+  }
+
+  const body = await request.json();
+  const { completedTaskIds, streakDays } = body as {
+    completedTaskIds: string[];
+    streakDays?: number;
   };
 
-  return NextResponse.json(stats);
+  try {
+    const supabase = createAdminClient();
+
+    for (const taskId of completedTaskIds) {
+      const task = ROADMAP_TASKS.find((t) => t.id === taskId);
+      if (!task) continue;
+
+      await supabase.from("user_task_progress").upsert({
+        user_id: userId,
+        task_id: taskId,
+        completed: true,
+        completed_at: new Date().toISOString(),
+        completed_via: "web",
+      });
+    }
+
+    if (streakDays !== undefined) {
+      await supabase
+        .from("users")
+        .update({
+          streak_days: streakDays,
+          last_active_date: new Date().toISOString().slice(0, 10),
+        })
+        .eq("id", userId);
+    }
+
+    return NextResponse.json({ ok: true, synced: true });
+  } catch {
+    return NextResponse.json({ ok: false, synced: false }, { status: 500 });
+  }
 }

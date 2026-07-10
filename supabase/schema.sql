@@ -99,6 +99,20 @@ CREATE TRIGGER users_updated_at
   BEFORE UPDATE ON users
   FOR EACH ROW EXECUTE FUNCTION update_updated_at();
 
+-- Custom user tasks
+CREATE TABLE custom_tasks (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  description TEXT DEFAULT '',
+  type TEXT NOT NULL DEFAULT 'practice' CHECK (type IN ('theory', 'practice', 'quiz', 'project')),
+  xp_reward INTEGER NOT NULL DEFAULT 50,
+  estimated_hours NUMERIC(4,1) NOT NULL DEFAULT 1,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX idx_custom_tasks_user ON custom_tasks(user_id);
+
 -- Realtime: enable for progress sync
 ALTER PUBLICATION supabase_realtime ADD TABLE user_task_progress;
 ALTER PUBLICATION supabase_realtime ADD TABLE users;

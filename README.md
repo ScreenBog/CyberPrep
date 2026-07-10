@@ -1,36 +1,94 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# CyberPrep
 
-## Getting Started
+Образовательная платформа для подготовки к колледжу по кибербезопасности. Сайт + Telegram-бот с синхронизацией прогресса.
 
-First, run the development server:
+## Возможности
+
+### Roadmap
+- 6-месячный план из 24 заданий (теория, практика, тесты, проекты)
+- Интерактивные чекбоксы с анимацией при отметке
+- Фильтры: Все / Теория / Практика / Тесты / Проекты
+- Прогресс-бары по фазам и общий процент
+- Добавление своих заданий
+
+### Прогресс
+- Личный кабинет с XP, уровнем и streak (дни подряд)
+- Отметка заданий прямо на странице прогресса
+- Система достижений (9 бейджей)
+- Статистика по фазам
+
+### Синхронизация
+- **localStorage** — прогресс сохраняется локально (работает без Supabase)
+- **Supabase** — синхронизация при авторизации через Telegram
+- Автоматический подсчёт XP и уровня при каждой отметке
+
+### Telegram-бот
+- Команды: `/start`, `/roadmap`, `/progress`, `/next`, `/quiz`
+- Inline-кнопки и WebApp
+
+## Стек
+
+- **Frontend:** Next.js 16, TypeScript, Tailwind CSS, shadcn/ui, Framer Motion, React Query
+- **Backend:** Next.js API Routes, Supabase (PostgreSQL)
+- **Bot:** Python, aiogram 3
+
+## Быстрый старт
 
 ```bash
+# Установка
+npm install
+
+# Запуск (работает без Supabase — прогресс в localStorage)
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Открой [http://localhost:3000](http://localhost:3000)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### С Supabase (опционально)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. Создай проект на [supabase.com](https://supabase.com)
+2. Выполни `supabase/schema.sql` и `supabase/seed.sql` в SQL Editor
+3. Скопируй `.env.example` → `.env.local`:
 
-## Learn More
+```env
+NEXT_PUBLIC_SUPABASE_URL=https://xxx.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
+SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
+TELEGRAM_BOT_TOKEN=your-bot-token
+```
 
-To learn more about Next.js, take a look at the following resources:
+### Telegram-бот
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+cd bot
+pip install -r requirements.txt
+python main.py
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Структура
 
-## Deploy on Vercel
+```
+src/
+├── app/           # Страницы и API
+├── components/    # UI-компоненты
+├── hooks/         # use-progress (toggle, custom tasks)
+├── lib/progress/  # compute, storage, badges
+└── data/          # roadmap, resources
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+bot/               # Telegram-бот
+supabase/          # schema.sql, seed.sql
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Уровни и достижения
+
+| Уровень | XP |
+|---------|-----|
+| 🌱 Новичок | 0+ |
+| ⚡ Практик | 500+ |
+| 🛡️ Продвинутый | 1500+ |
+
+Достижения разблокируются автоматически: первое задание, streak 3/7 дней, 50% прогресса, завершение фаз и др.
+
+## Лицензия
+
+MIT

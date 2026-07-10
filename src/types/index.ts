@@ -61,6 +61,25 @@ export interface QuizQuestion {
   explanation: string;
 }
 
+export interface CustomTask {
+  id: string;
+  title: string;
+  description: string;
+  type: "theory" | "practice" | "quiz" | "project";
+  xp_reward: number;
+  estimated_hours: number;
+  phase_id?: string;
+  created_at: string;
+}
+
+export interface LocalProgress {
+  completedTaskIds: string[];
+  customTasks: CustomTask[];
+  streakDays: number;
+  lastActiveDate: string | null;
+  updatedAt: number;
+}
+
 export interface ProgressStats {
   totalTasks: number;
   completedTasks: number;
@@ -69,6 +88,7 @@ export interface ProgressStats {
   level: UserLevel;
   streakDays: number;
   completedTaskIds?: string[];
+  customTasks?: CustomTask[];
   phaseProgress: Array<{
     phaseId: string;
     title: string;
@@ -77,3 +97,13 @@ export interface ProgressStats {
     percent: number;
   }>;
 }
+
+export interface Achievement {
+  id: string;
+  title: string;
+  description: string;
+  emoji: string;
+  condition: (stats: ProgressStats) => boolean;
+}
+
+export type TaskFilter = "all" | "theory" | "practice" | "quiz" | "project";
